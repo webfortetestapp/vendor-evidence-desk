@@ -34,8 +34,15 @@ class Page:
     sentences: list[str]
 
 
+def normalize(token: str) -> str:
+    """Very light stemming so 'plans'/'plan' and 'credits'/'credit' match."""
+    if len(token) > 3 and token.endswith("s") and not token.endswith("ss"):
+        return token[:-1]
+    return token
+
+
 def tokenize(text: str) -> list[str]:
-    return re.findall(r"[a-z0-9]+", text.lower())
+    return [normalize(t) for t in re.findall(r"[a-z0-9]+", text.lower())]
 
 
 def _parse_frontmatter(raw: str) -> tuple[dict[str, str], str]:

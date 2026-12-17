@@ -52,3 +52,27 @@ def test_parse_response_numbers_citations_and_flags_uncited_numbers():
     assert r["segments"][2]["unverified"] is True
     assert r["segments"][1]["unverified"] is False  # connective text without numbers is fine
     assert r["answer"].startswith("A costs USD 10.[1]")
+
+
+# ---------------------------------------------------------------- retrieval hardening
+
+from evidence_desk.retrieval import query_terms
+
+
+def test_questions_about_uncovered_topics_retrieve_nothing():
+    index = BM25(load_chunks())
+    for q in ["Which vendor is HIPAA compliant?", "Is there a SOC 2 report?", "Which vendor?"]:
+        assert index.search(q) == [], q
+
+
+def test_stopwords_dropped_and_synonyms_expanded():
+    terms = query_terms("Which vendor is the cheapest?")
+    assert "which" not in terms and "vendor" not in terms
+    assert {"cheapest", "cost", "pricing", "usd"} <= set(terms)
+    hits = BM25(load_chunks()).search("Which vendor is cheapest?", k=3)
+    assert all(h[0].doc_type == "pricing" for h in hits)
+
+
+def test_plural_forms_match():
+    hits = BM25(load_chunks()).search("service credit", k=3)
+    assert any("service credits" in h[0].text for h in hits)
