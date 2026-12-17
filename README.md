@@ -27,7 +27,7 @@ Sources
 |---|---|
 | Capture | `python -m evidence_desk capture URL` fetches a vendor page (HTML or PDF) and saves it as Markdown with `vendor`, `doc_type`, `source_url` and `captured` date. Re-captures archive the old version and log added/removed sentences |
 | Chunk | Sentence-level chunks, each keeping its vendor metadata |
-| Retrieve | Hybrid: BM25 keyword search (stopwords, plurals, synonyms) fused with local embeddings (bge-small via fastembed, no API key) using reciprocal rank fusion. Paraphrases like "get out of the agreement" find cancellation terms. If no content word matches and nothing is semantically close (similarity < 0.60), the question is "not covered" and Claude is never called. Without fastembed it falls back to keyword-only |
+| Retrieve | Hybrid: BM25 keyword search (stopwords, plurals, synonyms) fused with local embeddings (bge-small via fastembed, no API key) using reciprocal rank fusion. Paraphrases like "get out of the agreement" find cancellation terms. If no content word matches and nothing is semantically close (similarity < 0.60), the question is "not covered" and Claude is never called. Without fastembed (`requirements-embeddings.txt`) it falls back to keyword-only, as on the Vercel deployment |
 | Generate | Claude with **document citations enabled**, so each answer span links to the exact source sentence |
 | Verify | Any uncited claim is flagged UNVERIFIED (numbers always; other sentences unless they only report a gap). Old captures trigger a staleness warning |
 | Observe | Every call is traced to `traces.jsonl`: retrieved chunks, citation count, unverified count, tokens, latency |
@@ -57,7 +57,7 @@ docs/explainer.html   plain-language overview of the project
 ```bash
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-embeddings.txt   # or requirements.txt for keyword-only search
 cp .env.example .env && export ANTHROPIC_API_KEY=...   # or: ant auth login
 # Without a key the app runs in demo mode: answers are the retrieved sentences, quoted
 # with citations, and no AI model is called. EVIDENCE_DEMO=1 forces it, =0 disables it.

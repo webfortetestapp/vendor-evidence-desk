@@ -4,7 +4,7 @@ uvicorn[standard]>=0.30
 httpx>=0.27
 beautifulsoup4>=4.12
 pypdf>=5
-fastembed>=0.5   # local embeddings for hybrid search (optional: falls back to keyword search)
+numpy>=1.26
 
 # dev
 pytest>=8

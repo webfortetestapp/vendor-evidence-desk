@@ -1,0 +1,4 @@
+# Optional: local embeddings for hybrid (keyword + meaning) search. Without these the app
+# uses keyword search only. Kept out of requirements.txt so serverless deploys stay small.
+-r requirements.txt
+fastembed>=0.5

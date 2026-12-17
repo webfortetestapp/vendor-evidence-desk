@@ -11,6 +11,7 @@ back to keyword-only search otherwise; "off" disables it; "fastembed" requires i
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 from pathlib import Path
 from typing import Protocol
@@ -107,9 +108,11 @@ def get_embedder() -> Embedder | None:
     else:
         try:
             _embedder = FastEmbedder()
-        except ImportError:
+        except Exception as e:  # not installed, model download failed, runtime unsupported...
             if mode == "fastembed":
                 raise
+            if not isinstance(e, ImportError):
+                logging.getLogger(__name__).warning("embeddings unavailable, using keyword search: %s", e)
             _embedder = None
     _embedder_loaded = True
     return _embedder
