@@ -1,0 +1,23 @@
+# Python
+traces.jsonl
+__pycache__/
+.venv/
+*.pyc
+.pytest_cache/
+
+# Env
+.env
+.env.local
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# OS / local agent tooling
+.DS_Store
+.agents/
+.claude/
+skills-lock.json

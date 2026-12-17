@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vendor Evidence Desk: explained simply</title>
+<style>
+  :root{--bg:#fafaf7;--card:#fff;--ink:#1d1d1b;--muted:#5f5f5a;--line:#e4e3dc;--accent:#2f5d50;--accent-soft:#e7f0ec;--warn:#9a4b00;--warn-soft:#fdf1e4;}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  main{max-width:860px;margin:0 auto;padding:48px 20px 80px}
+  h1{font-size:2rem;line-height:1.2;margin:0 0 8px}
+  h2{font-size:1.3rem;margin:48px 0 12px;padding-top:8px;border-top:1px solid var(--line)}
+  h3{font-size:1.05rem;margin:20px 0 6px}
+  p{margin:0 0 12px}
+  .lead{font-size:1.15rem;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:14px 0}
+  .tldr{background:var(--accent-soft);border-color:#c9ddd4}
+  .warn{background:var(--warn-soft);border-color:#f0d6b8}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+  .grid .card{margin:0}
+  .step{display:flex;gap:14px;align-items:flex-start}
+  .num{flex:0 0 32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600}
+  code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em}
+  code{background:#efeee8;padding:1px 5px;border-radius:4px}
+  pre{background:#1f2421;color:#e8eee9;padding:16px;border-radius:8px;overflow-x:auto;line-height:1.5}
+  table{width:100%;border-collapse:collapse;margin:10px 0;font-size:.95rem}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#f1f0ea;font-weight:600}
+  .tag{display:inline-block;font-size:.75rem;padding:2px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .muted{color:var(--muted)}
+  ul{padding-left:20px;margin:6px 0 12px}
+  li{margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+
+<span class="tag">Project explainer</span>
+<h1>Vendor Evidence Desk</h1>
+<p class="lead">An AI assistant that answers "which vendor should we pick?" questions, but only using facts it can prove, and it shows you the exact sentence each fact came from.</p>
+
+<div class="card tldr">
+  <strong>In one line:</strong> it's a small Python demo (MVP) of a <em>"cited RAG"</em> tool for procurement. You ask a question about vendors' prices or contract terms; it finds the relevant sentences in saved vendor pages, asks Claude to answer using only those, attaches a citation to every claim, and loudly flags any number it couldn't back up as <strong>UNVERIFIED</strong>.
+</div>
+
+<h2>1. The problem it solves</h2>
+<p>Operations teams spend hours comparing vendors (e-signature tools, in this demo). Regular AI chatbots make it worse: they confidently quote prices and contract terms that are old or invented.</p>
+<p>The README makes a sharp point: the real problem isn't "AI can't compare vendors", it's <strong>"nobody trusts the comparison."</strong> So the design goal is <em>traceability</em> (every fact is checkable), not pretty answers.</p>
+
+<h2>2. What it looks like when you use it</h2>
+<p>You run one command with a question:</p>
+<pre>$ python rag.py "Which vendors offer Australian data residency and what does it cost?"
+
+PaperTrail Pro includes Australian data residency on Professional at no extra cost.[1]
+Northwind Sign offers it on Business for an extra USD 4 per user per month.[2]
+Quillstack does not offer it; data is hosted in the US and EU.[3]
+
+Sources
+  [1] PaperTrail Pro pricing (captured 2026-12-12): "Australian data residency is included..."
+  [2] Northwind Sign pricing (captured 2026-12-10): "Data residency in Australia is available..."
+  [3] Quillstack pricing (captured 2026-12-11): "Quillstack does not currently offer..."</pre>
+<p>Every bracketed number points to a real sentence on a real (saved) vendor page, with the date it was saved. If Claude writes a number it can't cite, it shows up in an extra <strong>UNVERIFIED</strong> list so a human checks it before it reaches the boss.</p>
+
+<h2>3. How it works, step by step</h2>
+<p class="muted">Think of it as a careful research intern with a filing cabinet.</p>
+
+<div class="card step"><div class="num">1</div><div><h3>Capture: fill the filing cabinet</h3>
+<p>Each vendor's pricing or terms page is saved as a Markdown file in <code>corpus/</code>. At the top of each file is a small label (vendor name, page type, original URL, date saved). Right now this is done by hand.</p></div></div>
+
+<div class="card step"><div class="num">2</div><div><h3>Chunk: cut pages into sentences</h3>
+<p>Each line/sentence becomes its own "chunk", and each chunk remembers which vendor and page it came from. Small chunks = precise citations.</p></div></div>
+
+<div class="card step"><div class="num">3</div><div><h3>Retrieve: find the relevant sentences</h3>
+<p>It uses <strong>BM25</strong>, a classic keyword-search formula (the same family of math old-school search engines use). It scores every sentence against your question and keeps the top 8. No AI or database needed for this step, and it runs offline.</p></div></div>
+
+<div class="card step"><div class="num">4</div><div><h3>Generate: ask Claude, with citations switched on</h3>
+<p>The top sentences are grouped back by page and sent to Claude (<code>claude-opus-5-5</code>) as "documents" with Anthropic's <strong>Citations</strong> feature enabled. Claude's instructions: answer only from these documents, say clearly what isn't covered, compare like-for-like, keep it short. Each part of Claude's answer comes back linked to the exact source text.</p></div></div>
+
+<div class="card step"><div class="num">5</div><div><h3>Verify: flag anything unsourced</h3>
+<p>The code checks each piece of the answer. If a piece has <em>no</em> citation and contains a number, "percent", "USD" or "$", it's put on the UNVERIFIED list.</p></div></div>
+
+<div class="card step"><div class="num">6</div><div><h3>Observe: keep a log</h3>
+<p>Every question is logged to <code>traces.jsonl</code>: which sentences were found, how many citations, how many unverified bits, token usage and how long it took. If the "unverified" count starts rising over time, that's a signal a vendor page has changed and needs re-saving.</p></div></div>
+
+<h2>4. What's in the folder</h2>
+<table>
+<tr><th>File</th><th>What it is</th></tr>
+<tr><td><code>README.md</code></td><td>The pitch, the design table, "forward deployed engineer" notes, and how to run it.</td></tr>
+<tr><td><code>rag.py</code></td><td>The whole app (~230 lines): load pages → BM25 search → Claude with citations → flag unverified → log → print. Has a <code>--retrieve-only</code> mode that skips the AI entirely.</td></tr>
+<tr><td><code>corpus/</code> (6 files)</td><td>Saved pricing + terms pages for 3 <strong>fictional</strong> e-signature vendors: Northwind Sign, PaperTrail Pro, Quillstack. About 27 sentences total.</td></tr>
+<tr><td><code>evals/golden.jsonl</code></td><td>7 test questions with expected answers (residency, uptime SLA, API limits, cancellation notice, price rises, data deletion) plus one trick question: "Which vendor is HIPAA compliant?" The right answer is "not covered", not a guess.</td></tr>
+<tr><td><code>evals/run_evals.py</code></td><td>The test runner. Offline mode checks the search finds the right pages (free). <code>--live</code> mode also calls Claude and checks facts, citations and the trick question.</td></tr>
+<tr><td><code>requirements.txt</code></td><td>Just one dependency: the <code>anthropic</code> Python SDK.</td></tr>
+</table>
+
+<h3>The sample data at a glance</h3>
+<table>
+<tr><th></th><th>Northwind Sign</th><th>PaperTrail Pro</th><th>Quillstack</th></tr>
+<tr><td>Cheapest plan</td><td>$12/user/mo</td><td>$10/user/mo</td><td>$15/user/mo</td></tr>
+<tr><td>Top plan</td><td>$29/user/mo</td><td>$25/user/mo</td><td>$35/user/mo (min 5 seats)</td></tr>
+<tr><td>API</td><td>Business only, 1,000 calls/day</td><td>Professional, no cap</td><td>Scale plan</td></tr>
+<tr><td>Australia data</td><td>+$4/user/mo</td><td>Included</td><td>Not offered</td></tr>
+<tr><td>Uptime SLA</td><td>99.9%, 10% credit</td><td>99.95%, up to 25% credit</td><td>99.5%, no credits</td></tr>
+<tr><td>Cancel notice</td><td>30 days</td><td>30 days</td><td>60 days</td></tr>
+<tr><td>Data deleted after</td><td>60 days</td><td>90 days</td><td>30 days</td></tr>
+<tr><td>Price rise at renewal</td><td>Not stated</td><td>Not stated</td><td>Up to 7%, 45 days notice</td></tr>
+</table>
+
+<h2>5. I ran it: current status</h2>
+<div class="card">
+<ul>
+<li>✅ Offline evals pass: <strong>recall@8 = 1.00</strong> on all 7 test questions (search always finds the right pages).</li>
+<li>✅ <code>--retrieve-only</code> works with no API key.</li>
+<li>⏸️ Did not run <code>--live</code> (needs an Anthropic API key and costs a few cents).</li>
+<li>ℹ️ The folder is not a git repository yet.</li>
+</ul>
+</div>
+
+<h3>Weak spots worth knowing</h3>
+<div class="card warn">
+<ul>
+<li><strong>The "no source" message almost never fires.</strong> BM25 matches common words like "vendor" or "which", so even the HIPAA question returns 8 irrelevant sentences. It relies on Claude to say "not covered".</li>
+<li><strong>UNVERIFIED only catches numbers.</strong> An uncited claim like "Quillstack supports SSO on all plans" (false) would slip through.</li>
+<li><strong>Top-8 is tiny.</strong> Fine for 27 sentences; with 50 vendors a comparison question will miss most of them.</li>
+<li><strong>No staleness warning.</strong> It shows capture dates but doesn't warn when a page is, say, 6 months old.</li>
+<li><strong>Capture is manual.</strong> No scraper, no PDF support, no re-capture schedule yet.</li>
+<li><strong>Eval "gap" check is a word match</strong> ("does not", "not covered"…), so it can pass or fail for the wrong reason.</li>
+<li><strong>CLI only:</strong> no web UI, no users, no sharing.</li>
+</ul>
+</div>
+
+<h2>6. What tech to use to build the real product</h2>
+<p>The demo is deliberately tiny. Here's a sensible stack to turn it into something a team can use.</p>
+
+<div class="grid">
+  <div class="card"><h3>🧠 AI</h3>
+  <p><strong>Claude API with Citations</strong> (keep it, it's the core feature). Use a cheaper model (Sonnet/Haiku) for routine questions, Opus for big comparisons. Add <strong>prompt caching</strong> for repeated vendor docs.</p></div>
+
+  <div class="card"><h3>🔎 Search</h3>
+  <p><strong>Hybrid search</strong>: keep BM25 (great for exact numbers/terms) + add embeddings (understands meaning). <strong>Postgres + pgvector</strong> (Supabase or Neon) does both in one database. Add a reranker later.</p></div>
+
+  <div class="card"><h3>🌐 Capture</h3>
+  <p><strong>Playwright</strong> or <strong>Firecrawl</strong> to save vendor pages automatically; <strong>Docling / Unstructured</strong> for PDFs and contracts. A <strong>scheduled job</strong> re-captures weekly and diffs changes ("Quillstack raised prices").</p></div>
+
+  <div class="card"><h3>⚙️ Backend</h3>
+  <p><strong>Python + FastAPI</strong>: reuses the existing code directly. (Or rewrite in TypeScript with Next.js API routes + Vercel AI SDK if you want one language.)</p></div>
+
+  <div class="card"><h3>🖥️ Frontend</h3>
+  <p><strong>Next.js + Tailwind + shadcn/ui</strong>. Chat box, side panel showing highlighted source sentences, a vendor comparison table, and a red "Unverified" badge.</p></div>
+
+  <div class="card"><h3>🔐 Users & storage</h3>
+  <p><strong>Clerk</strong> or <strong>Supabase Auth</strong> for login/teams. Store raw page snapshots in <strong>S3 / Supabase Storage / Vercel Blob</strong> as proof of what the page said on that date.</p></div>
+
+  <div class="card"><h3>📈 Monitoring & evals</h3>
+  <p><strong>Langfuse</strong> or <strong>LangSmith</strong> to replace <code>traces.jsonl</code> with dashboards. Run the eval set in <strong>GitHub Actions</strong> on every change.</p></div>
+
+  <div class="card"><h3>🚀 Hosting</h3>
+  <p><strong>Vercel</strong> for the Next.js app; FastAPI on Vercel (Python functions), Railway or Fly.io. Background capture jobs via scheduled functions or a queue.</p></div>
+</div>
+
+<h3>Suggested build order</h3>
+<table>
+<tr><th>Phase</th><th>What</th></tr>
+<tr><td>1. Harden the core</td><td>Fix the weak spots above: relevance cut-off, flag <em>all</em> uncited claims, staleness warnings, more eval questions.</td></tr>
+<tr><td>2. Web app</td><td>FastAPI wrapper + Next.js UI with clickable citations.</td></tr>
+<tr><td>3. Real data</td><td>Postgres + pgvector, hybrid search, automatic capture + PDF contracts.</td></tr>
+<tr><td>4. Team features</td><td>Login, shared vendor lists, export comparison to PDF/Sheets, change alerts.</td></tr>
+</table>
+
+<h2>7. Jargon cheat-sheet</h2>
+<table>
+<tr><td><strong>RAG</strong></td><td>"Retrieval-Augmented Generation": look things up first, then let the AI write an answer from what was found.</td></tr>
+<tr><td><strong>Corpus</strong></td><td>The collection of documents the tool is allowed to use.</td></tr>
+<tr><td><strong>Chunk</strong></td><td>A small piece of a document (here, one sentence).</td></tr>
+<tr><td><strong>BM25</strong></td><td>A keyword-matching score. Rare words that appear in both question and sentence count most.</td></tr>
+<tr><td><strong>Embeddings</strong></td><td>Turning text into numbers so "cancel" and "terminate" are recognised as similar.</td></tr>
+<tr><td><strong>Citations</strong></td><td>Claude feature that links each part of an answer to the exact source text.</td></tr>
+<tr><td><strong>Evals</strong></td><td>Automated tests for AI quality, using known questions and expected answers.</td></tr>
+<tr><td><strong>recall@k</strong></td><td>"Of the pages that should be found, what fraction showed up in the top k results?" 1.00 = all of them.</td></tr>
+</table>
+
+</main>
+</body>
+</html>
