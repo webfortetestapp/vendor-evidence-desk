@@ -136,8 +136,8 @@ def answer(question: str, k: int = 8, index: BM25 | None = None, client=None) ->
     """Answer a question from the corpus. Raises NoEvidenceError if nothing is retrieved."""
     t0 = time.time()
     if index is None:
-        from .corpus import load_chunks
-        index = BM25(load_chunks())
+        from .retrieval import build_index
+        index = build_index()
     hits = index.search(question, k=k)
     if not hits:
         raise NoEvidenceError(

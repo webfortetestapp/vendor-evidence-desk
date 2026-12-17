@@ -15,8 +15,7 @@ import argparse
 import sys
 
 from .answer import NoEvidenceError, answer
-from .corpus import load_chunks
-from .retrieval import BM25
+from .retrieval import build_index, index_mode
 
 
 def render(result: dict) -> str:
@@ -109,8 +108,10 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     if args.retrieve_only:
-        for chunk, score in BM25(load_chunks()).search(args.question, k=args.k):
-            print(f"{score:5.2f}  {chunk.chunk_id:28s} {chunk.text}")
+        index = build_index()
+        print(f"retrieval: {index_mode(index)}")
+        for chunk, score in index.search(args.question, k=args.k):
+            print(f"{score:6.3f}  {chunk.chunk_id:28s} {chunk.text}")
         return 0
     try:
         print(render(answer(args.question, k=args.k)))

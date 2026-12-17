@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from .answer import MODEL, STALE_AFTER_DAYS, NoEvidenceError, answer, days_since
 from .capture import load_sources, read_changes
 from .corpus import get_corpus_dir, load_chunks, load_pages
-from .retrieval import BM25
+from .retrieval import BM25, HybridIndex, build_index, index_mode
 
 
 @asynccontextmanager
@@ -37,7 +37,7 @@ def corpus_signature() -> tuple:
 def reload_corpus(app: FastAPI) -> None:
     app.state.signature = corpus_signature()
     app.state.pages = load_pages()
-    app.state.index = BM25(load_chunks())
+    app.state.index = build_index(load_chunks())
 
 
 def ensure_fresh(app: FastAPI) -> None:
@@ -56,7 +56,7 @@ app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", 
 
 # ---------------------------------------------------------------- dependencies
 
-def get_index(request: Request) -> BM25:
+def get_index(request: Request) -> BM25 | HybridIndex:
     ensure_fresh(request.app)
     return request.app.state.index
 
@@ -83,7 +83,7 @@ NOT_CONFIGURED = "Claude is not configured: set ANTHROPIC_API_KEY on the API ser
 def health(request: Request) -> dict:
     ensure_fresh(request.app)
     return {"status": "ok", "pages": len(request.app.state.pages), "model": MODEL,
-            "stale_after_days": STALE_AFTER_DAYS}
+            "stale_after_days": STALE_AFTER_DAYS, "retrieval": index_mode(request.app.state.index)}
 
 
 @app.get("/api/vendors")
@@ -114,7 +114,7 @@ def sources() -> list[dict]:
 
 @app.get("/api/search")
 def search(q: str = Query(min_length=2, max_length=500), k: int = Query(8, ge=1, le=30),
-           index: BM25 = Depends(get_index)) -> list[dict]:
+           index: BM25 | HybridIndex = Depends(get_index)) -> list[dict]:
     """Retrieval only: no LLM call, free to run."""
     return [{
         "chunk_id": c.chunk_id, "doc_id": c.doc_id, "vendor": c.vendor, "doc_type": c.doc_type,
@@ -123,7 +123,7 @@ def search(q: str = Query(min_length=2, max_length=500), k: int = Query(8, ge=1,
 
 
 @app.post("/api/ask")
-def ask(body: AskRequest, index: BM25 = Depends(get_index), client=Depends(get_llm_client)) -> dict:
+def ask(body: AskRequest, index: BM25 | HybridIndex = Depends(get_index), client=Depends(get_llm_client)) -> dict:
     import anthropic
 
     try:
