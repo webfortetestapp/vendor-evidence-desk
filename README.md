@@ -27,9 +27,9 @@ Sources
 |---|---|
 | Capture | Each vendor page is saved as Markdown with `vendor`, `doc_type`, `source_url` and `captured` date |
 | Chunk | Sentence-level chunks, each keeping its vendor metadata |
-| Retrieve | BM25 lexical search (no vector DB needed at this size; swap in embeddings past a few thousand pages) |
+| Retrieve | BM25 lexical search with stopword removal and a small synonym map; if no content word matches, the question is "not covered" and Claude is never called |
 | Generate | Claude with **document citations enabled**, so each answer span links to the exact source sentence |
-| Verify | Any uncited span that contains a number, price or percentage is flagged UNVERIFIED |
+| Verify | Any uncited claim is flagged UNVERIFIED (numbers always; other sentences unless they only report a gap). Old captures trigger a staleness warning |
 | Observe | Every call is traced to `traces.jsonl`: retrieved chunks, citation count, unverified count, tokens, latency |
 
 ## Forward deployed engineering notes
@@ -99,4 +99,5 @@ Add your own vendors by dropping Markdown files into `backend/corpus/` with the 
 ## Roadmap
 
 - **Milestone 1 (done):** FastAPI service + Next.js UI on the sample corpus, CI.
-- **Next:** harden the core (relevance cut-off, flag all uncited claims, staleness in answers), then automatic capture (web + PDF) into Postgres/pgvector with hybrid search, then team logins.
+- **Milestone 2 (done):** harden the core: questions the corpus doesn't cover are answered as "not covered" without an LLM call, every uncited claim is flagged (not only numbers), answers warn when a cited page is older than `EVIDENCE_STALE_AFTER_DAYS` (default 90), and a larger eval set with gap questions.
+- **Next:** automatic capture (web + PDF) into Postgres/pgvector with hybrid search, then team logins.
