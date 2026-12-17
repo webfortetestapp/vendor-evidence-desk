@@ -13,14 +13,15 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from evidence_desk import BM25, NoEvidenceError, answer, load_chunks  # noqa: E402
+from evidence_desk import NoEvidenceError, answer  # noqa: E402
+from evidence_desk.retrieval import build_index, index_mode  # noqa: E402
 
 GOLDEN = Path(__file__).with_name("golden.jsonl")
 GAP_MARKERS = ("not covered", "does not", "doesn't", "no information", "not mention", "not stated",
                "not include", "not specified")
 
 
-def live_check(case: dict, index: BM25, k: int) -> tuple[bool, str]:
+def live_check(case: dict, index, k: int) -> tuple[bool, str]:
     try:
         res = answer(case["question"], k=k, index=index)
     except NoEvidenceError:
@@ -42,7 +43,8 @@ def main() -> None:
     args = ap.parse_args()
 
     cases = [json.loads(l) for l in GOLDEN.read_text().splitlines() if l.strip()]
-    index = BM25(load_chunks())
+    index = build_index()
+    print(f"retrieval: {index_mode(index)}\n")
     recalls, gap_failures, passed = [], [], 0
     for case in cases:
         hits = index.search(case["question"], k=args.k)

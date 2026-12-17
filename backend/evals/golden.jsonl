@@ -13,3 +13,7 @@
 {"id": "seats", "question": "Can we reduce seats in the middle of a contract?", "expected_docs": ["northwind-sign_terms", "papertrail-pro_terms"], "must_contain": ["once per contract year"]}
 {"id": "gap-soc2", "question": "Do the vendors have SOC 2 Type II reports?", "expected_docs": [], "must_contain": [], "expect_gap": true, "expect_no_retrieval": true}
 {"id": "gap-gdpr", "question": "Which vendor signs a GDPR data processing agreement?", "expected_docs": [], "must_contain": [], "expect_gap": true}
+{"id": "para-exit", "question": "How do we get out of the agreement, and how far ahead must we tell them?", "expected_docs": ["northwind-sign_terms", "papertrail-pro_terms", "quillstack_terms"], "must_contain": ["30", "60"]}
+{"id": "para-region", "question": "In which regions is our information hosted?", "expected_docs": ["quillstack_pricing", "papertrail-pro_pricing", "northwind-sign_pricing"], "must_contain": ["EU"]}
+{"id": "para-breach", "question": "What compensation do we get if the service goes down?", "expected_docs": ["northwind-sign_terms", "papertrail-pro_terms", "quillstack_terms"], "must_contain": ["10", "25"]}
+{"id": "gap-iso", "question": "Are the vendors ISO 27001 certified?", "expected_docs": [], "must_contain": [], "expect_gap": true, "expect_no_retrieval": true}
