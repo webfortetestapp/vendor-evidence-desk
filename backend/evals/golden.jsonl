@@ -4,4 +4,12 @@
 {"id": "notice", "question": "How much cancellation notice does each vendor require before renewal?", "expected_docs": ["northwind-sign_terms", "quillstack_terms", "papertrail-pro_terms"], "must_contain": ["60", "30"]}
 {"id": "price-rise", "question": "Can any vendor raise prices at renewal?", "expected_docs": ["quillstack_terms"], "must_contain": ["7"]}
 {"id": "deletion", "question": "How long is customer data kept after termination?", "expected_docs": ["northwind-sign_terms", "quillstack_terms", "papertrail-pro_terms"], "must_contain": ["90", "60", "30"]}
-{"id": "gap", "question": "Which vendor is HIPAA compliant?", "expected_docs": [], "must_contain": [], "expect_gap": true}
+{"id": "gap", "question": "Which vendor is HIPAA compliant?", "expected_docs": [], "must_contain": [], "expect_gap": true, "expect_no_retrieval": true}
+{"id": "trial", "question": "Which vendors offer a free trial?", "expected_docs": ["quillstack_pricing"], "must_contain": ["14"]}
+{"id": "nonprofit", "question": "Is there a nonprofit discount?", "expected_docs": ["papertrail-pro_pricing"], "must_contain": ["30"]}
+{"id": "sso", "question": "Which plans include SSO?", "expected_docs": ["quillstack_pricing", "papertrail-pro_pricing"], "must_contain": ["Scale", "Professional"]}
+{"id": "cheapest", "question": "Which vendor has the cheapest entry plan?", "expected_docs": ["northwind-sign_pricing", "papertrail-pro_pricing", "quillstack_pricing"], "must_contain": ["10"]}
+{"id": "monthly", "question": "Is monthly billing available and does it cost more?", "expected_docs": ["northwind-sign_pricing"], "must_contain": ["20"]}
+{"id": "seats", "question": "Can we reduce seats in the middle of a contract?", "expected_docs": ["northwind-sign_terms", "papertrail-pro_terms"], "must_contain": ["once per contract year"]}
+{"id": "gap-soc2", "question": "Do the vendors have SOC 2 Type II reports?", "expected_docs": [], "must_contain": [], "expect_gap": true, "expect_no_retrieval": true}
+{"id": "gap-gdpr", "question": "Which vendor signs a GDPR data processing agreement?", "expected_docs": [], "must_contain": [], "expect_gap": true}
