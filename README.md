@@ -25,7 +25,7 @@ Sources
 
 | Stage | What happens |
 |---|---|
-| Capture | Each vendor page is saved as Markdown with `vendor`, `doc_type`, `source_url` and `captured` date |
+| Capture | `python -m evidence_desk capture URL` fetches a vendor page (HTML or PDF) and saves it as Markdown with `vendor`, `doc_type`, `source_url` and `captured` date. Re-captures archive the old version and log added/removed sentences |
 | Chunk | Sentence-level chunks, each keeping its vendor metadata |
 | Retrieve | BM25 lexical search with stopword removal and a small synonym map; if no content word matches, the question is "not covered" and Claude is never called |
 | Generate | Claude with **document citations enabled**, so each answer span links to the exact source sentence |
@@ -85,6 +85,23 @@ python evals/run_evals.py            # offline retrieval recall@k
 python evals/run_evals.py --live     # full answer evals against Claude
 ```
 
+## Capturing vendor pages
+
+```bash
+# from backend/
+python -m evidence_desk capture https://vendor.com/pricing --vendor "Vendor" --type pricing
+python -m evidence_desk capture --all      # re-check every page in corpus/sources.json
+python -m evidence_desk changes            # what changed (e.g. a price rise) since the last capture
+```
+
+- Saves `corpus/<vendor>_<type>.md`; navigation, headers, footers and scripts are stripped.
+- Re-capturing refreshes the capture date; if any sentence changed, the old version goes to
+  `corpus/_history/` and the diff to `corpus/changes.jsonl` (shown on the Vendors page).
+- The running API picks up new captures automatically, no restart.
+- Pages that need JavaScript to render (or block bots) fail with a clear error and nothing is
+  overwritten; save those manually as Markdown.
+- Schedule `capture --all` with cron (or a scheduled job once deployed) to catch price and term changes.
+
 ## API
 
 | Method | Path | What it does |
@@ -92,6 +109,8 @@ python evals/run_evals.py --live     # full answer evals against Claude
 | POST | `/api/ask` | `{question, k?}` → answer, segments, numbered citations (vendor, URL, capture date), unverified claims |
 | GET | `/api/search?q=&k=` | Retrieval only, no LLM call |
 | GET | `/api/vendors` | Captured pages per vendor with days since capture |
+| GET | `/api/changes?limit=` | Recent page changes found by re-capturing (added/removed sentences) |
+| GET | `/api/sources` | Pages registered for re-capture |
 | GET | `/api/health` | Status, page count, model |
 
 Add your own vendors by dropping Markdown files into `backend/corpus/` with the same front matter, then restart the API.
@@ -100,4 +119,5 @@ Add your own vendors by dropping Markdown files into `backend/corpus/` with the 
 
 - **Milestone 1 (done):** FastAPI service + Next.js UI on the sample corpus, CI.
 - **Milestone 2 (done):** harden the core: questions the corpus doesn't cover are answered as "not covered" without an LLM call, every uncited claim is flagged (not only numbers), answers warn when a cited page is older than `EVIDENCE_STALE_AFTER_DAYS` (default 90), and a larger eval set with gap questions.
-- **Next:** automatic capture (web + PDF) into Postgres/pgvector with hybrid search, then team logins.
+- **Milestone 3a (done):** capture from URL (HTML + PDF), re-capture with history and change log, live index reload, Recent changes on the Vendors page.
+- **Next (3b):** move pages into Postgres with hybrid (keyword + embedding) search and scheduled re-capture; then team logins.
