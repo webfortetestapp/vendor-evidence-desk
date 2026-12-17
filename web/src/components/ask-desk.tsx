@@ -61,6 +61,9 @@ export function AskDesk() {
     for (const c of result.citations) {
       lines.push(`[${c.id}] ${c.doc}: "${c.quote}"${c.source_url ? ` (${c.source_url})` : ""}`);
     }
+    if (result.warnings?.length) {
+      lines.push("", "WARNINGS:", ...result.warnings.map((w) => `- ${w}`));
+    }
     if (result.unverified.length) {
       lines.push("", "UNVERIFIED (no source found):", ...result.unverified.map((u) => `- ${u}`));
     }
@@ -130,6 +133,11 @@ export function AskDesk() {
       {status === "done" && result && (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <section aria-label="Answer" className="space-y-4">
+            {result.warnings?.map((w) => (
+              <div key={w} className="rounded-xl border border-warn/30 bg-warn-soft p-3 text-sm text-warn">
+                <strong>Possibly out of date.</strong> {w}
+              </div>
+            ))}
             {result.unverified.length > 0 && (
               <div className="rounded-xl border border-warn/30 bg-warn-soft p-3 text-sm text-warn">
                 <strong>
@@ -259,8 +267,8 @@ function SourceCard({
   onSelect: () => void;
   ref: React.Ref<HTMLLIElement>;
 }) {
-  const days = daysSince(c.captured);
-  const stale = days !== null && days > STALE_AFTER_DAYS;
+  const days = c.days_old ?? daysSince(c.captured);
+  const stale = c.stale ?? (days !== null && days > STALE_AFTER_DAYS);
   return (
     <li
       ref={ref}

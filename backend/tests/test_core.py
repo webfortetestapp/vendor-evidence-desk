@@ -50,12 +50,16 @@ def test_parse_response_numbers_citations_and_flags_uncited_numbers():
     assert r["citations"][1]["vendor"] == "B"
     assert r["unverified"] == ["B costs USD 99."]
     assert r["segments"][2]["unverified"] is True
-    assert r["segments"][1]["unverified"] is False  # connective text without numbers is fine
+    assert r["segments"][1]["unverified"] is False  # short connective text is fine
+    assert r["warnings"] == []
     assert r["answer"].startswith("A costs USD 10.[1]")
 
 
-# ---------------------------------------------------------------- retrieval hardening
+# ---------------------------------------------------------------- hardening
 
+from datetime import date
+
+from evidence_desk.answer import days_since, is_unverified_claim, stale_warnings
 from evidence_desk.retrieval import query_terms
 
 
@@ -76,3 +80,27 @@ def test_stopwords_dropped_and_synonyms_expanded():
 def test_plural_forms_match():
     hits = BM25(load_chunks()).search("service credit", k=3)
     assert any("service credits" in h[0].text for h in hits)
+
+
+def test_unverified_claim_rules():
+    assert is_unverified_claim("Others offer 100 percent.")                          # number
+    assert is_unverified_claim("Quillstack is the best choice for most small teams.")  # long claim
+    assert not is_unverified_claim(" and ")                                          # connective
+    assert not is_unverified_claim("Here is how they compare:")                      # lead-in
+    assert not is_unverified_claim("## Summary")                                     # heading
+    assert not is_unverified_claim("HIPAA compliance is not covered in the provided documents.")
+    assert not is_unverified_claim("The captured pages do not mention SOC 2, so check each vendor's security page.")
+
+
+def test_days_since_and_stale_warnings():
+    assert days_since("2026-01-01", today=date(2026, 1, 31)) == 30
+    assert days_since("not-a-date") is None
+    cites = [
+        {"id": 1, "doc": "A terms", "doc_id": "a_terms", "vendor": "A", "doc_type": "terms",
+         "captured": "2026-01-01", "days_old": 200, "stale": True},
+        {"id": 2, "doc": "A terms", "doc_id": "a_terms", "vendor": "A", "doc_type": "terms",
+         "captured": "2026-01-01", "days_old": 200, "stale": True},
+        {"id": 3, "doc": "B pricing", "doc_id": "b_pricing", "days_old": 3, "stale": False},
+    ]
+    warnings = stale_warnings(cites)
+    assert len(warnings) == 1 and "A terms was captured 200 days ago" in warnings[0]

@@ -9,6 +9,8 @@ export type Citation = {
   doc_type?: string;
   source_url?: string;
   captured?: string;
+  days_old?: number | null;
+  stale?: boolean;
 };
 
 export type Segment = {
@@ -22,6 +24,7 @@ export type AskResult = {
   segments: Segment[];
   citations: Citation[];
   unverified: string[];
+  warnings: string[];
   retrieved: string[];
   no_evidence: boolean;
   usage?: {

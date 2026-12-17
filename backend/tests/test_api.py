@@ -85,3 +85,15 @@ def test_ask_without_credentials_is_503(client):
 
 def test_ask_validates_input(client):
     assert client.post("/api/ask", json={"question": ""}).status_code == 422
+
+
+def test_ask_uncovered_topic_skips_llm(client):
+    r = client.post("/api/ask", json={"question": "Which vendor is HIPAA compliant?"}).json()
+    assert r["no_evidence"] is True and r["warnings"] == [] and client.fake.calls == []
+
+
+def test_ask_warns_when_sources_are_stale(client, monkeypatch):
+    monkeypatch.setattr(answer_module, "STALE_AFTER_DAYS", -1)  # every capture counts as stale
+    r = client.post("/api/ask", json={"question": "Compare uptime SLAs"}).json()
+    assert r["citations"][0]["stale"] is True
+    assert len(r["warnings"]) == 1 and "re-capture" in r["warnings"][0]

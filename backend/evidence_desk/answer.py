@@ -6,6 +6,7 @@ import json
 import os
 import re
 import time
+from datetime import date
 from pathlib import Path
 
 from .corpus import PACKAGE_ROOT, Chunk
@@ -13,6 +14,7 @@ from .retrieval import BM25
 
 TRACE_FILE = Path(os.environ.get("EVIDENCE_TRACE_FILE", PACKAGE_ROOT / "traces.jsonl"))
 MODEL = os.environ.get("EVIDENCE_MODEL", "claude-opus-5-5")
+STALE_AFTER_DAYS = int(os.environ.get("EVIDENCE_STALE_AFTER_DAYS", "90"))
 
 SYSTEM_PROMPT = """You are a procurement research assistant for a small operations team.
 Answer only from the vendor documents provided. Each document is a dated capture of a
@@ -26,8 +28,40 @@ Rules:
   call out any mismatch.
 - Keep the answer short: a direct answer first, then the supporting detail."""
 
-# Uncited text matching this reads like a factual claim and must be checked by a human.
-CLAIM_PATTERN = re.compile(r"\d|percent|USD|\$")
+# Uncited text with numbers or money is always a claim that must be checked by a human.
+NUMERIC_CLAIM = re.compile(r"\d|percent|USD|\$")
+# Uncited text that only reports a gap in the documents is what we want; never flag it.
+GAP_STATEMENT = re.compile(
+    r"not covered|no information|not (mentioned|stated|specified|included in the)|"
+    r"(documents?|pages?|captures?|sources?) (provided |captured )?(do|does|did)(n't| not)|"
+    r"(provided|captured) (documents|pages)|would need to (be )?check|need to check",
+    re.IGNORECASE,
+)
+MIN_CLAIM_WORDS = 6
+
+
+def is_unverified_claim(text: str) -> bool:
+    """Does this uncited span read like a factual claim a reader would rely on?
+
+    Numbers/prices are always flagged. Other sentences are flagged once they are long
+    enough to state something (short connectives, headings and lead-ins are not), unless
+    they only say the documents don't cover something.
+    """
+    t = text.strip()
+    if not t or t.startswith(("#", "|")) or t.endswith(":"):
+        return False
+    if GAP_STATEMENT.search(t):
+        return False
+    if NUMERIC_CLAIM.search(t):
+        return True
+    return len(re.findall(r"[A-Za-z]+", t)) >= MIN_CLAIM_WORDS
+
+
+def days_since(captured: str, today: date | None = None) -> int | None:
+    try:
+        return ((today or date.today()) - date.fromisoformat(captured)).days
+    except (TypeError, ValueError):
+        return None
 
 
 class NoEvidenceError(Exception):
@@ -67,10 +101,12 @@ def parse_response(content, doc_meta: list[dict]) -> dict:
         refs = []
         for c in block.citations or []:
             meta = doc_meta[c.document_index] if 0 <= c.document_index < len(doc_meta) else {}
+            days_old = days_since(meta.get("captured", ""))
             citations.append({"id": len(citations) + 1, "doc": c.document_title,
-                              "quote": c.cited_text.strip(), **meta})
+                              "quote": c.cited_text.strip(), **meta, "days_old": days_old,
+                              "stale": days_old is not None and days_old > STALE_AFTER_DAYS})
             refs.append(len(citations))
-        is_unverified = not refs and bool(CLAIM_PATTERN.search(block.text))
+        is_unverified = not refs and is_unverified_claim(block.text)
         if is_unverified:
             unverified.append(block.text.strip())
         segments.append({"text": block.text, "citations": refs, "unverified": is_unverified})
@@ -79,7 +115,21 @@ def parse_response(content, doc_meta: list[dict]) -> dict:
         s["text"] + (f"[{','.join(map(str, s['citations']))}]" if s["citations"] else "")
         for s in segments
     ).strip()
-    return {"answer": text, "segments": segments, "citations": citations, "unverified": unverified}
+    return {"answer": text, "segments": segments, "citations": citations, "unverified": unverified,
+            "warnings": stale_warnings(citations)}
+
+
+def stale_warnings(citations: list[dict]) -> list[str]:
+    """One warning per stale source page the answer relies on."""
+    seen: dict[str, dict] = {}
+    for c in citations:
+        if c.get("stale"):
+            seen.setdefault(c.get("doc_id") or c["doc"], c)
+    return [
+        f"{c.get('vendor', c['doc'])} {c.get('doc_type', 'page')} was captured {c['days_old']} days ago "
+        f"({c.get('captured')}); re-capture it before relying on this answer."
+        for c in seen.values()
+    ]
 
 
 def answer(question: str, k: int = 8, index: BM25 | None = None, client=None) -> dict:
@@ -91,7 +141,9 @@ def answer(question: str, k: int = 8, index: BM25 | None = None, client=None) ->
     hits = index.search(question, k=k)
     if not hits:
         raise NoEvidenceError(
-            "No captured vendor page covers this. Capture the relevant pricing or terms page first.")
+            "None of the captured vendor pages mention this, so there is nothing to answer from. "
+            "Capture the vendor page that covers it (for example a security, compliance or "
+            "contract page) and ask again.")
 
     docs, doc_meta = build_documents(hits)
     if client is None:
