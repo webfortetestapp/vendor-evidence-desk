@@ -21,8 +21,19 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Unit and API tests
         run: pytest -q
-      - name: Retrieval evals (offline, no API key)
+      - name: Cache embedding model
+        uses: actions/cache@v4
+        with:
+          path: backend/.cache/models
+          key: embeddings-bge-small-en-v1.5
+      - name: Retrieval evals, hybrid (offline, no API key)
         run: python evals/run_evals.py
+        env:
+          EVIDENCE_EMBEDDINGS: fastembed
+      - name: Retrieval evals, keyword-only fallback
+        run: python evals/run_evals.py --min-recall 0.85
+        env:
+          EVIDENCE_EMBEDDINGS: "off"
 
   web:
     runs-on: ubuntu-latest
