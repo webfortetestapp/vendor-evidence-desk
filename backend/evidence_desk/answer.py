@@ -9,10 +9,10 @@ import time
 from datetime import date
 from pathlib import Path
 
-from .corpus import PACKAGE_ROOT, Chunk
+from .corpus import WRITABLE_DIR, Chunk
 from .retrieval import BM25
 
-TRACE_FILE = Path(os.environ.get("EVIDENCE_TRACE_FILE", PACKAGE_ROOT / "traces.jsonl"))
+TRACE_FILE = Path(os.environ.get("EVIDENCE_TRACE_FILE", WRITABLE_DIR / "traces.jsonl"))
 MODEL = os.environ.get("EVIDENCE_MODEL", "claude-opus-5-5")
 STALE_AFTER_DAYS = int(os.environ.get("EVIDENCE_STALE_AFTER_DAYS", "90"))
 
@@ -179,5 +179,9 @@ def _trace(question: str, result: dict) -> None:
         "n_unverified": len(result["unverified"]),
         **result["usage"],
     }
-    with TRACE_FILE.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(record) + "\n")
+    try:
+        TRACE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with TRACE_FILE.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(record) + "\n")
+    except OSError:
+        pass  # tracing must never fail an answer (e.g. read-only filesystem)

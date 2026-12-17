@@ -42,9 +42,10 @@ def reload_corpus(app: FastAPI) -> None:
 
 def ensure_fresh(app: FastAPI) -> None:
     """Rebuild the index if pages were captured since it was built (no restart needed)."""
-    if corpus_signature() != app.state.signature:
+    # getattr: serverless runtimes may not run the lifespan hook, so build on first use too.
+    if corpus_signature() != getattr(app.state, "signature", None):
         with _reload_lock:
-            if corpus_signature() != app.state.signature:
+            if corpus_signature() != getattr(app.state, "signature", None):
                 reload_corpus(app)
 
 

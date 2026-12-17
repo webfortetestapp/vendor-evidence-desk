@@ -17,10 +17,10 @@ from typing import Protocol
 
 import numpy as np
 
-from .corpus import PACKAGE_ROOT
+from .corpus import WRITABLE_DIR
 
 DEFAULT_MODEL = os.environ.get("EVIDENCE_EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5")
-CACHE_DIR = Path(os.environ.get("EVIDENCE_CACHE_DIR", PACKAGE_ROOT / ".cache"))
+CACHE_DIR = Path(os.environ.get("EVIDENCE_CACHE_DIR", WRITABLE_DIR / ".cache"))
 
 
 class Embedder(Protocol):
@@ -83,10 +83,13 @@ class EmbeddingCache:
         return np.stack([self._vectors[k] for k in keys])
 
     def _save(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_name(self.path.stem + ".tmp.npz")
-        np.savez(tmp, **self._vectors)
-        tmp.replace(self.path)
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_name(self.path.stem + ".tmp.npz")
+            np.savez(tmp, **self._vectors)
+            tmp.replace(self.path)
+        except OSError:
+            pass  # the cache is an optimisation; vectors stay in memory
 
 
 _embedder: Embedder | None = None

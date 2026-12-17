@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
+# On serverless hosts (Vercel) only /tmp is writable; logs and caches go there.
+WRITABLE_DIR = Path("/tmp/vendor-evidence-desk") if os.environ.get("VERCEL") else PACKAGE_ROOT
 CORPUS_DIR = Path(os.environ.get("EVIDENCE_CORPUS_DIR", PACKAGE_ROOT / "corpus"))
 
 

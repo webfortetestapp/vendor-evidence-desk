@@ -1,0 +1,13 @@
+# Local environments, caches and build output never get uploaded
+backend/.venv
+backend/.cache
+backend/.pytest_cache
+backend/traces.jsonl
+**/__pycache__
+web/node_modules
+web/.next
+.env*
+!.env.example
+.agents
+.claude
+skills-lock.json
