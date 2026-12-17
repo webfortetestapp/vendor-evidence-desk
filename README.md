@@ -27,7 +27,7 @@ Sources
 |---|---|
 | Capture | `python -m evidence_desk capture URL` fetches a vendor page (HTML or PDF) and saves it as Markdown with `vendor`, `doc_type`, `source_url` and `captured` date. Re-captures archive the old version and log added/removed sentences |
 | Chunk | Sentence-level chunks, each keeping its vendor metadata |
-| Retrieve | BM25 lexical search with stopword removal and a small synonym map; if no content word matches, the question is "not covered" and Claude is never called |
+| Retrieve | Hybrid: BM25 keyword search (stopwords, plurals, synonyms) fused with local embeddings (bge-small via fastembed, no API key) using reciprocal rank fusion. Paraphrases like "get out of the agreement" find cancellation terms. If no content word matches and nothing is semantically close (similarity < 0.60), the question is "not covered" and Claude is never called. Without fastembed it falls back to keyword-only |
 | Generate | Claude with **document citations enabled**, so each answer span links to the exact source sentence |
 | Verify | Any uncited claim is flagged UNVERIFIED (numbers always; other sentences unless they only report a gap). Old captures trigger a staleness warning |
 | Observe | Every call is traced to `traces.jsonl`: retrieved chunks, citation count, unverified count, tokens, latency |
@@ -71,6 +71,9 @@ cp .env.example .env.local
 npm install
 npm run dev
 ```
+
+The first start downloads the local embedding model (~70 MB, once, into `backend/.cache/`).
+Set `EVIDENCE_EMBEDDINGS=off` for keyword-only search.
 
 Open http://localhost:3000. Without an API key the Vendors page and search still work;
 Ask returns a clear "Claude is not configured" error.
@@ -120,4 +123,5 @@ Add your own vendors by dropping Markdown files into `backend/corpus/` with the 
 - **Milestone 1 (done):** FastAPI service + Next.js UI on the sample corpus, CI.
 - **Milestone 2 (done):** harden the core: questions the corpus doesn't cover are answered as "not covered" without an LLM call, every uncited claim is flagged (not only numbers), answers warn when a cited page is older than `EVIDENCE_STALE_AFTER_DAYS` (default 90), and a larger eval set with gap questions.
 - **Milestone 3a (done):** capture from URL (HTML + PDF), re-capture with history and change log, live index reload, Recent changes on the Vendors page.
-- **Next (3b):** move pages into Postgres with hybrid (keyword + embedding) search and scheduled re-capture; then team logins.
+- **Milestone 3b, part 1 (done):** hybrid keyword + meaning search with a local embedding model and on-disk vector cache; paraphrase and gap cases in the eval set; CI evaluates hybrid and keyword-only.
+- **Next:** hosted Postgres (Neon, via Vercel) for pages and vectors, scheduled re-capture, deployment; then team logins.
