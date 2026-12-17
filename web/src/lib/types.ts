@@ -27,6 +27,8 @@ export type AskResult = {
   warnings: string[];
   retrieved: string[];
   no_evidence: boolean;
+  /** True when no AI model is connected: the answer is cited quotes only. */
+  demo?: boolean;
   usage?: {
     input_tokens: number;
     output_tokens: number;

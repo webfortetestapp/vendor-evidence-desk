@@ -59,6 +59,8 @@ cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env && export ANTHROPIC_API_KEY=...   # or: ant auth login
+# Without a key the app runs in demo mode: answers are the retrieved sentences, quoted
+# with citations, and no AI model is called. EVIDENCE_DEMO=1 forces it, =0 disables it.
 
 uvicorn evidence_desk.api:app --reload --port 8000
 ```

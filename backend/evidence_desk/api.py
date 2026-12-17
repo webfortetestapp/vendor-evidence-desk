@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from .answer import MODEL, STALE_AFTER_DAYS, NoEvidenceError, answer, days_since
 from .capture import load_sources, read_changes
 from .corpus import get_corpus_dir, load_chunks, load_pages
+from .demo import DEMO_MODEL, DemoClient, demo_enabled
 from .retrieval import BM25, HybridIndex, build_index, index_mode
 
 
@@ -63,7 +64,9 @@ def get_index(request: Request) -> BM25 | HybridIndex:
 
 
 def get_llm_client():
-    """Anthropic client; overridden in tests."""
+    """Anthropic client, or the quote-only demo client when no API key is set; overridden in tests."""
+    if demo_enabled():
+        return DemoClient()
     import anthropic
     return anthropic.Anthropic()
 
@@ -83,7 +86,8 @@ NOT_CONFIGURED = "Claude is not configured: set ANTHROPIC_API_KEY on the API ser
 @app.get("/api/health")
 def health(request: Request) -> dict:
     ensure_fresh(request.app)
-    return {"status": "ok", "pages": len(request.app.state.pages), "model": MODEL,
+    return {"status": "ok", "pages": len(request.app.state.pages),
+            "model": DEMO_MODEL if demo_enabled() else MODEL, "demo": demo_enabled(),
             "stale_after_days": STALE_AFTER_DAYS, "retrieval": index_mode(request.app.state.index)}
 
 
@@ -146,4 +150,5 @@ def ask(body: AskRequest, index: BM25 | HybridIndex = Depends(get_index), client
     except RuntimeError as e:
         raise HTTPException(422, str(e))
     result["no_evidence"] = False
+    result["demo"] = isinstance(client, DemoClient)
     return result

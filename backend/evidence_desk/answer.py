@@ -147,8 +147,12 @@ def answer(question: str, k: int = 8, index: BM25 | None = None, client=None) ->
 
     docs, doc_meta = build_documents(hits)
     if client is None:
-        import anthropic  # imported lazily so retrieval-only paths work without the SDK
-        client = anthropic.Anthropic()
+        from .demo import DemoClient, demo_enabled
+        if demo_enabled():
+            client = DemoClient()
+        else:
+            import anthropic  # imported lazily so retrieval-only paths work without the SDK
+            client = anthropic.Anthropic()
     response = client.beta.messages.create(
         model=MODEL,
         max_tokens=4000,

@@ -133,6 +133,13 @@ export function AskDesk() {
       {status === "done" && result && (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <section aria-label="Answer" className="space-y-4">
+            {result.demo && !result.no_evidence && (
+              <div className="rounded-xl border border-accent/30 bg-accent-soft p-3 text-sm text-muted">
+                <strong className="text-foreground">Demo mode.</strong> No AI model is connected, so this
+                answer is the most relevant sentences from the captured pages, quoted with sources.
+                With an API key, Claude writes a short answer from the same sources.
+              </div>
+            )}
             {result.warnings?.map((w) => (
               <div key={w} className="rounded-xl border border-warn/30 bg-warn-soft p-3 text-sm text-warn">
                 <strong>Possibly out of date.</strong> {w}
