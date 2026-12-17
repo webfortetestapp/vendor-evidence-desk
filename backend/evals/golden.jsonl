@@ -1,0 +1,7 @@
+{"id": "residency", "question": "Which vendors offer Australian data residency and what does it cost?", "expected_docs": ["northwind-sign_pricing", "papertrail-pro_pricing", "quillstack_pricing"], "must_contain": ["no extra cost", "4"]}
+{"id": "sla", "question": "Compare uptime SLAs and service credits across vendors.", "expected_docs": ["northwind-sign_terms", "quillstack_terms", "papertrail-pro_terms"], "must_contain": ["99.95", "99.5", "99.9"]}
+{"id": "api", "question": "Which plans include API access and are there daily caps?", "expected_docs": ["northwind-sign_pricing", "quillstack_pricing", "papertrail-pro_pricing"], "must_contain": ["1,000"]}
+{"id": "notice", "question": "How much cancellation notice does each vendor require before renewal?", "expected_docs": ["northwind-sign_terms", "quillstack_terms", "papertrail-pro_terms"], "must_contain": ["60", "30"]}
+{"id": "price-rise", "question": "Can any vendor raise prices at renewal?", "expected_docs": ["quillstack_terms"], "must_contain": ["7"]}
+{"id": "deletion", "question": "How long is customer data kept after termination?", "expected_docs": ["northwind-sign_terms", "quillstack_terms", "papertrail-pro_terms"], "must_contain": ["90", "60", "30"]}
+{"id": "gap", "question": "Which vendor is HIPAA compliant?", "expected_docs": [], "must_contain": [], "expect_gap": true}
