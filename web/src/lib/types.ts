@@ -49,3 +49,14 @@ export type Vendor = {
   vendor: string;
   pages: VendorPage[];
 };
+
+export type PageChange = {
+  ts: string;
+  doc_id: string;
+  vendor: string;
+  doc_type: string;
+  source_url: string;
+  captured: string;
+  added: string[];
+  removed: string[];
+};

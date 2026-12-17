@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { RecentChanges } from "@/components/recent-changes";
 import { getVendors } from "@/lib/backend";
 import { STALE_AFTER_DAYS, ageLabel, docTypeLabel } from "@/lib/format";
 import type { Vendor } from "@/lib/types";
@@ -15,6 +16,9 @@ export default function VendorsPage() {
           This is everything the desk can answer from. If a page is missing or stale, answers about it will be too.
         </p>
       </div>
+      <Suspense fallback={<div className="h-20 animate-pulse rounded-xl border border-line bg-surface" />}>
+        <RecentChanges />
+      </Suspense>
       <Suspense fallback={<VendorsSkeleton />}>
         <VendorList />
       </Suspense>
