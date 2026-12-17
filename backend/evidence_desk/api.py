@@ -7,13 +7,16 @@ Run locally:
 from __future__ import annotations
 
 import os
+import threading
 from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from .answer import MODEL, STALE_AFTER_DAYS, NoEvidenceError, answer, days_since
-from .corpus import load_chunks, load_pages
+from .capture import load_sources, read_changes
+from .corpus import get_corpus_dir, load_chunks, load_pages
 from .retrieval import BM25
 
 
@@ -23,12 +26,29 @@ async def lifespan(app: FastAPI):
     yield
 
 
+_reload_lock = threading.Lock()
+
+
+def corpus_signature() -> tuple:
+    """Cheap fingerprint of the corpus files; changes whenever a page is captured or edited."""
+    return tuple(sorted((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in get_corpus_dir().glob("*.md")))
+
+
 def reload_corpus(app: FastAPI) -> None:
+    app.state.signature = corpus_signature()
     app.state.pages = load_pages()
     app.state.index = BM25(load_chunks())
 
 
-app = FastAPI(title="Vendor Evidence Desk API", version="0.1.0", lifespan=lifespan)
+def ensure_fresh(app: FastAPI) -> None:
+    """Rebuild the index if pages were captured since it was built (no restart needed)."""
+    if corpus_signature() != app.state.signature:
+        with _reload_lock:
+            if corpus_signature() != app.state.signature:
+                reload_corpus(app)
+
+
+app = FastAPI(title="Vendor Evidence Desk API", version="0.3.0", lifespan=lifespan)
 
 origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000").split(",") if o.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"], allow_headers=["*"])
@@ -37,6 +57,7 @@ app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", 
 # ---------------------------------------------------------------- dependencies
 
 def get_index(request: Request) -> BM25:
+    ensure_fresh(request.app)
     return request.app.state.index
 
 
@@ -60,6 +81,7 @@ NOT_CONFIGURED = "Claude is not configured: set ANTHROPIC_API_KEY on the API ser
 
 @app.get("/api/health")
 def health(request: Request) -> dict:
+    ensure_fresh(request.app)
     return {"status": "ok", "pages": len(request.app.state.pages), "model": MODEL,
             "stale_after_days": STALE_AFTER_DAYS}
 
@@ -67,6 +89,7 @@ def health(request: Request) -> dict:
 @app.get("/api/vendors")
 def vendors(request: Request) -> list[dict]:
     """Captured pages grouped by vendor, with how old each capture is."""
+    ensure_fresh(request.app)
     by_vendor: dict[str, list[dict]] = {}
     for p in request.app.state.pages:
         by_vendor.setdefault(p.vendor, []).append({
@@ -75,6 +98,18 @@ def vendors(request: Request) -> list[dict]:
             "days_old": days_since(p.captured), "sentences": p.sentences,
         })
     return [{"vendor": v, "pages": pages} for v, pages in sorted(by_vendor.items())]
+
+
+@app.get("/api/changes")
+def changes(limit: int = Query(20, ge=1, le=200)) -> list[dict]:
+    """Most recent page changes found by re-capturing (newest first)."""
+    return read_changes(limit=limit)
+
+
+@app.get("/api/sources")
+def sources() -> list[dict]:
+    """Pages registered for re-capture."""
+    return load_sources()
 
 
 @app.get("/api/search")

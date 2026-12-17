@@ -56,9 +56,14 @@ def _parse_frontmatter(raw: str) -> tuple[dict[str, str], str]:
     return meta, body.strip()
 
 
-def load_pages(corpus_dir: Path = CORPUS_DIR) -> list[Page]:
+def get_corpus_dir() -> Path:
+    """Read at call time so tests (and EVIDENCE_CORPUS_DIR) can point elsewhere."""
+    return CORPUS_DIR
+
+
+def load_pages(corpus_dir: Path | None = None) -> list[Page]:
     pages: list[Page] = []
-    for path in sorted(corpus_dir.glob("*.md")):
+    for path in sorted((corpus_dir or get_corpus_dir()).glob("*.md")):
         meta, body = _parse_frontmatter(path.read_text(encoding="utf-8"))
         lines = [l.strip() for l in body.splitlines() if l.strip()]
         heading = next((l.lstrip("# ").strip() for l in lines if l.startswith("#")), path.stem)
@@ -74,7 +79,7 @@ def load_pages(corpus_dir: Path = CORPUS_DIR) -> list[Page]:
     return pages
 
 
-def load_chunks(corpus_dir: Path = CORPUS_DIR) -> list[Chunk]:
+def load_chunks(corpus_dir: Path | None = None) -> list[Chunk]:
     """One chunk per sentence-level line, keeping vendor metadata on each chunk."""
     chunks: list[Chunk] = []
     for page in load_pages(corpus_dir):
