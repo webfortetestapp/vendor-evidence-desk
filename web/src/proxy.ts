@@ -12,5 +12,5 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Everything except the API, Next.js assets, the mock vendor sites, files and the sign-in page.
-  matcher: ["/((?!api|_next/static|_next/image|demo-vendors|login|apple-icon|.*\\..*).*)"],
+  matcher: ["/((?!api|_next/static|_next/image|demo-vendors|login|apple-icon|opengraph-image|twitter-image|.*\\..*).*)"],
 };
