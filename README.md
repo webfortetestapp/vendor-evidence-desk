@@ -1,6 +1,6 @@
-# Vendor Evidence Desk
+# Proofline
 
-**A cited RAG assistant for vendor research and procurement.** Demo / MVP.
+**Vendor answers, with proof.** A cited RAG assistant for vendor research and procurement. Demo / MVP.
 
 **Live demo:** https://vendor-evidence-desk-vert.vercel.app (sign in with one of the demo
 accounts shown on the sign-in page). All vendors are fictional; their "websites" are mock

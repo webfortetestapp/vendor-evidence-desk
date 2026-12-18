@@ -7,7 +7,7 @@ import { SignedOutError, getVendors } from "@/lib/backend";
 import { STALE_AFTER_DAYS, ageLabel, docTypeLabel } from "@/lib/format";
 import type { Vendor } from "@/lib/types";
 
-export const metadata: Metadata = { title: "Vendors · Vendor Evidence Desk" };
+export const metadata: Metadata = { title: "Vendors" };
 
 export default function VendorsPage() {
   return (

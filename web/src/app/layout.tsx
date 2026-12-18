@@ -15,8 +15,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Vendor Evidence Desk",
+  title: { default: "Proofline: vendor answers, with proof", template: "%s · Proofline" },
   description: "Cited answers to vendor pricing and contract questions, from captured vendor pages.",
+  applicationName: "Proofline",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

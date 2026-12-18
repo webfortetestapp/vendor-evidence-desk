@@ -1,4 +1,4 @@
-"""HTTP API for the Vendor Evidence Desk.
+"""HTTP API for Proofline (the Vendor Evidence Desk).
 
 Run locally:
     uvicorn evidence_desk.api:app --reload --port 8000
@@ -63,7 +63,7 @@ def workspace(team: str) -> Workspace:
     return ws
 
 
-app = FastAPI(title="Vendor Evidence Desk API", version="0.4.0")
+app = FastAPI(title="Proofline API", version="0.4.0")
 
 origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000").split(",") if o.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True,

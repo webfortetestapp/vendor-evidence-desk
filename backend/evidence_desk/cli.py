@@ -1,4 +1,4 @@
-"""Vendor Evidence Desk CLI.
+"""Proofline CLI (evidence_desk).
 
 Usage:
     python -m evidence_desk "Which vendor offers Australian data residency, and at what cost?"

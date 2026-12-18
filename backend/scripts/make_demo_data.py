@@ -157,7 +157,7 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
 </head>
 <body>
 <header>
-  <div class="demo">Fictional vendor site used by the Vendor Evidence Desk demo. Not a real company.</div>
+  <div class="demo">Fictional vendor site used by the Proofline demo. Not a real company.</div>
   <nav><strong>{vendor}</strong> &nbsp; {links}</nav>
 </header>
 <main>
