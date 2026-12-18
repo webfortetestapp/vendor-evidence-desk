@@ -25,6 +25,7 @@ from .capture import (DOC_TYPES, CaptureError, capture, capture_all, capture_pol
 from .corpus import DEFAULT_TEAM, ON_SERVERLESS, get_corpus_dir, load_chunks, load_pages
 from .demo import DEMO_MODEL, DemoClient, demo_enabled
 from .retrieval import BM25, HybridIndex, build_index, index_mode
+from .store import StoreError, oidc_token, store, synced
 
 
 # ---------------------------------------------------------------- per-team workspaces
@@ -49,6 +50,7 @@ def corpus_signature(team: str) -> tuple:
 
 def workspace(team: str) -> Workspace:
     """A team's pages and index, rebuilt when its pages change (no restart needed)."""
+    store.pull(team)
     sig = corpus_signature(team)
     ws = _workspaces.get(team)
     if ws is None or ws.signature != sig:
@@ -68,10 +70,26 @@ app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True
                    allow_methods=["GET", "POST"], allow_headers=["*"])
 
 
+@app.middleware("http")
+async def keep_oidc_token(request: Request, call_next):
+    """Vercel sends a short-lived OIDC token per request; Blob storage can authenticate with it."""
+    token = oidc_token.set(request.headers.get("x-vercel-oidc-token"))
+    try:
+        return await call_next(request)
+    finally:
+        oidc_token.reset(token)
+
+
 # ---------------------------------------------------------------- dependencies
 
 def get_workspace(user: User = Depends(current_user)) -> Workspace:
     return workspace(user.team)
+
+
+def team_folder(user: User = Depends(current_user)):
+    """The user's team folder, with other instances' captures pulled in first."""
+    store.pull(user.team)
+    return get_corpus_dir(user.team)
 
 
 def get_index(ws: Workspace = Depends(get_workspace)) -> BM25 | HybridIndex:
@@ -171,15 +189,15 @@ def vendors(ws: Workspace = Depends(get_workspace)) -> list[dict]:
 
 
 @app.get("/api/changes")
-def changes(limit: int = Query(20, ge=1, le=200), user: User = Depends(current_user)) -> list[dict]:
+def changes(limit: int = Query(20, ge=1, le=200), folder=Depends(team_folder)) -> list[dict]:
     """Most recent page changes found by re-capturing (newest first)."""
-    return read_changes(get_corpus_dir(user.team), limit=limit)
+    return read_changes(folder, limit=limit)
 
 
 @app.get("/api/sources")
-def sources(user: User = Depends(current_user)) -> list[dict]:
+def sources(folder=Depends(team_folder)) -> list[dict]:
     """Pages registered for re-capture."""
-    return load_sources(get_corpus_dir(user.team))
+    return load_sources(folder)
 
 
 @app.get("/api/search")
@@ -225,7 +243,7 @@ def ask(body: AskRequest, index: BM25 | HybridIndex = Depends(get_index), client
 def policy(user: User = Depends(current_user)) -> dict:
     """What the Add-page form may capture here, and whether captures persist."""
     mode, hosts = capture_policy()
-    return {"mode": mode, "hosts": sorted(hosts), "doc_types": list(DOC_TYPES), "ephemeral": ON_SERVERLESS,
+    return {"mode": mode, "hosts": sorted(hosts), "doc_types": list(DOC_TYPES), "ephemeral": ON_SERVERLESS and not store.enabled(),
             "examples": ["/demo-vendors/quillstack/pricing.html", "/demo-vendors/tidewell-mail/terms.html"]}
 
 
@@ -234,24 +252,38 @@ def capture_page(body: CaptureRequest, user: User = Depends(current_user),
                  http=Depends(get_capture_client)) -> dict:
     """Capture (or re-capture) one page into the team's pages."""
     try:
-        r = capture(body.url, body.vendor, body.doc_type, corpus_dir=get_corpus_dir(user.team), client=http)
+        with synced(user.team) as folder:
+            r = capture(body.url, body.vendor, body.doc_type, corpus_dir=folder, client=http)
     except CaptureError as e:
         raise HTTPException(422, str(e))
+    except StoreError as e:
+        raise HTTPException(503, str(e))
     return result_dict(r)
 
 
 @app.post("/api/capture/recheck")
 def recheck(body: RecheckRequest, user: User = Depends(current_user), http=Depends(get_capture_client)) -> dict:
     """Re-capture one registered page and report what changed."""
-    folder = get_corpus_dir(user.team)
-    source = next((s for s in load_sources(folder) if f"{slugify(s['vendor'])}_{s['doc_type']}" == body.doc_id), None)
-    if source is None:
-        raise HTTPException(404, "That page isn't registered for re-capture.")
     try:
-        r = capture(source["url"], source["vendor"], source["doc_type"], corpus_dir=folder, client=http)
+        with synced(user.team) as folder:
+            source = next((s for s in load_sources(folder)
+                           if f"{slugify(s['vendor'])}_{s['doc_type']}" == body.doc_id), None)
+            if source is None:
+                raise HTTPException(404, "That page isn't registered for re-capture.")
+            r = capture(source["url"], source["vendor"], source["doc_type"], corpus_dir=folder, client=http)
     except CaptureError as e:
         raise HTTPException(422, str(e))
+    except StoreError as e:
+        raise HTTPException(503, str(e))
     return result_dict(r)
+
+
+def _recheck_team(team: str, http) -> dict:
+    try:
+        with synced(team) as folder:
+            return _summarize(capture_all(folder, client=http))
+    except StoreError as e:
+        raise HTTPException(503, str(e))
 
 
 def _summarize(results) -> dict:
@@ -267,7 +299,7 @@ def _summarize(results) -> dict:
 @app.post("/api/capture/recheck-all")
 def recheck_all(user: User = Depends(current_user), http=Depends(get_capture_client)) -> dict:
     """Re-capture every registered page of the team."""
-    return _summarize(capture_all(get_corpus_dir(user.team), client=http))
+    return _recheck_team(user.team, http)
 
 
 @app.get("/api/cron/recheck")
@@ -277,4 +309,4 @@ def cron_recheck(request: Request, http=Depends(get_capture_client)) -> dict:
     supplied = request.headers.get("authorization", "")
     if not secret or not hmac.compare_digest(supplied, f"Bearer {secret}"):
         raise HTTPException(401, "Unauthorized")
-    return {team: _summarize(capture_all(get_corpus_dir(team), client=http)) for team in TEAMS}
+    return {team: _recheck_team(team, http) for team in TEAMS}

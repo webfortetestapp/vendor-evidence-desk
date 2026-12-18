@@ -135,9 +135,10 @@ python -m evidence_desk changes            # what changed (e.g. a price rise) si
 - **Safety:** captures only fetch http(s) pages and refuse private-network addresses (also on
   redirects). On Vercel only the app's own site is allowed unless `EVIDENCE_CAPTURE_HOSTS` is
   set (`*` or a comma-separated host list).
-- **Demo limitation:** on Vercel, pages added or re-checked live in the server's temporary
-  storage and reset when the instance restarts. A database (e.g. Neon Postgres) is the next step
-  for durable captures.
+- **Shared storage:** on Vercel each server instance has its own temporary disk, so captures are
+  saved to a connected **Vercel Blob** store and every instance pulls them in before answering
+  (`backend/evidence_desk/store.py`). Without a Blob store, added or re-checked pages only live on
+  the instance that made them and reset on restart. Locally, captures are plain files.
 - `python scripts/make_demo_data.py` rebuilds the mock vendor sites and the demo captures.
 
 ## API
@@ -171,4 +172,5 @@ with an identity provider before real use.
 - **Milestone 3a (done):** capture from URL (HTML + PDF), re-capture with history and change log, live index reload, Recent changes on the Vendors page.
 - **Milestone 3b, part 1 (done):** hybrid keyword + meaning search with a local embedding model and on-disk vector cache; paraphrase and gap cases in the eval set; CI evaluates hybrid and keyword-only.
 - **Milestone 4 (done):** deployed on Vercel (web + API as one project), demo mode without an API key, team workspaces with demo sign-in, add/re-check pages from the UI with URL safety checks, daily scheduled re-check, mock vendor sites with real changes to find.
-- **Next:** durable storage (Neon Postgres) so captures survive restarts, a real identity provider, and real vendor pages.
+- **Milestone 4b (done):** captures shared across server instances through Vercel Blob.
+- **Next:** a database (e.g. Neon Postgres) when concurrent edits matter, a real identity provider, and real vendor pages.
