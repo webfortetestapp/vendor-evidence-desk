@@ -62,3 +62,40 @@ export type PageChange = {
   added: string[];
   removed: string[];
 };
+
+export type SessionUser = {
+  email: string;
+  name: string;
+  team: string;
+  team_name: string;
+  team_focus: string;
+};
+
+export type DemoAccount = SessionUser & { password: string };
+
+export type CaptureResult = {
+  doc_id: string;
+  vendor: string;
+  doc_type: string;
+  source_url: string;
+  captured: string;
+  sentences: number;
+  first_capture: boolean;
+  changed: boolean;
+  added: string[];
+  removed: string[];
+};
+
+export type RecheckAllResult = {
+  checked: number;
+  changed: CaptureResult[];
+  failed: { vendor: string; doc_type: string; url: string; error: string }[];
+};
+
+export type CapturePolicy = {
+  mode: "any" | "only";
+  hosts: string[];
+  doc_types: string[];
+  ephemeral: boolean;
+  examples: string[];
+};

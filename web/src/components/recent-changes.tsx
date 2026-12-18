@@ -1,4 +1,5 @@
-import { getChanges } from "@/lib/backend";
+import { redirect } from "next/navigation";
+import { SignedOutError, getChanges } from "@/lib/backend";
 import { docTypeLabel } from "@/lib/format";
 import type { PageChange } from "@/lib/types";
 
@@ -7,7 +8,8 @@ export async function RecentChanges() {
   let changes: PageChange[];
   try {
     changes = await getChanges(10);
-  } catch {
+  } catch (e) {
+    if (e instanceof SignedOutError) redirect("/login?next=/vendors");
     return null; // the vendor list already shows the backend error
   }
 
@@ -18,9 +20,7 @@ export async function RecentChanges() {
       </h2>
       {changes.length === 0 ? (
         <p className="rounded-xl border border-line bg-surface p-4 text-sm text-muted">
-          No changes detected yet. Re-capture pages with{" "}
-          <code className="rounded bg-background px-1">python -m evidence_desk capture --all</code> to check for
-          price or term changes.
+          No changes detected yet. Use <strong>Re-check all pages</strong> to look for price or term changes.
         </p>
       ) : (
         <ol className="space-y-3">

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { NavLink } from "./nav-link";
+import { HeaderNav } from "./user-menu";
 
 export function SiteHeader() {
   return (
@@ -9,10 +9,7 @@ export function SiteHeader() {
           <span className="grid h-7 w-7 place-items-center rounded-md bg-accent text-sm text-white">VE</span>
           Vendor Evidence Desk
         </Link>
-        <nav className="flex gap-1 text-sm">
-          <NavLink href="/">Ask</NavLink>
-          <NavLink href="/vendors">Vendors</NavLink>
-        </nav>
+        <HeaderNav />
       </div>
     </header>
   );

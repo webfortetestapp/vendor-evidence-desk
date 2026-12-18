@@ -3,18 +3,32 @@
 import { useRef, useState } from "react";
 import type { AskResult, Citation, Segment } from "@/lib/types";
 import { STALE_AFTER_DAYS, ageLabel, daysSince, docTypeLabel } from "@/lib/format";
+import { api } from "@/lib/client-api";
+import { useSession } from "./session";
 
-const EXAMPLES = [
-  "Which vendors offer Australian data residency and what does it cost?",
-  "Compare uptime SLAs and service credits across vendors.",
-  "How much cancellation notice does each vendor require before renewal?",
-  "Can any vendor raise prices at renewal?",
-  "Which vendor is HIPAA compliant?",
-];
+// Example questions per team; the last one in each is deliberately not covered by the pages.
+const EXAMPLES: Record<string, string[]> = {
+  ops: [
+    "Which vendors offer Australian data residency and what does it cost?",
+    "Compare uptime SLAs and service credits across vendors.",
+    "How much cancellation notice does each vendor require before renewal?",
+    "Can any vendor raise prices at renewal?",
+    "Which vendor is HIPAA compliant?",
+  ],
+  marketing: [
+    "What does each vendor cost for 10,000 contacts?",
+    "Which vendor has a SOC 2 report, and where is data hosted?",
+    "How much notice do we need to give to cancel?",
+    "Is Corvid Campaigns ISO 27001 certified?",
+    "Which vendor offers a HIPAA business associate agreement?",
+  ],
+};
 
 type Status = "idle" | "loading" | "done" | "error";
 
 export function AskDesk() {
+  const user = useSession();
+  const examples = user ? (EXAMPLES[user.team] ?? []) : [];
   const [question, setQuestion] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [result, setResult] = useState<AskResult | null>(null);
@@ -32,17 +46,7 @@ export function AskDesk() {
     setResult(null);
     setActiveId(null);
     try {
-      const res = await fetch("/api/ask", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question: trimmed }),
-      });
-      const body = await res.json().catch(() => null);
-      if (!res.ok) {
-        const detail = typeof body?.detail === "string" ? body.detail : null;
-        throw new Error(detail ?? `The API returned ${res.status}. Is the backend running?`);
-      }
-      setResult(body as AskResult);
+      setResult(await api<AskResult>("/api/ask", { body: { question: trimmed } }));
       setStatus("done");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -100,7 +104,7 @@ export function AskDesk() {
         />
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
-            {EXAMPLES.map((ex) => (
+            {examples.map((ex) => (
               <button
                 key={ex}
                 type="button"

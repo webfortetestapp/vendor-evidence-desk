@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { CaptureControls, RecheckButton } from "@/components/capture-controls";
 import { RecentChanges } from "@/components/recent-changes";
-import { getVendors } from "@/lib/backend";
+import { SignedOutError, getVendors } from "@/lib/backend";
 import { STALE_AFTER_DAYS, ageLabel, docTypeLabel } from "@/lib/format";
 import type { Vendor } from "@/lib/types";
 
@@ -16,6 +18,7 @@ export default function VendorsPage() {
           This is everything the desk can answer from. If a page is missing or stale, answers about it will be too.
         </p>
       </div>
+      <CaptureControls />
       <Suspense fallback={<div className="h-20 animate-pulse rounded-xl border border-line bg-surface" />}>
         <RecentChanges />
       </Suspense>
@@ -30,7 +33,8 @@ async function VendorList() {
   let vendors: Vendor[];
   try {
     vendors = await getVendors();
-  } catch {
+  } catch (e) {
+    if (e instanceof SignedOutError) redirect("/login?next=/vendors");
     return (
       <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
         Could not load vendors. Is the backend running on BACKEND_URL?
@@ -79,16 +83,19 @@ async function VendorList() {
                       <li key={i}>{s}</li>
                     ))}
                   </ul>
-                  {p.source_url && (
-                    <a
-                      href={p.source_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-block text-xs text-accent hover:underline"
-                    >
-                      {p.source_url} ↗
-                    </a>
-                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {p.source_url && (
+                      <a
+                        href={p.source_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-block text-xs text-accent hover:underline"
+                      >
+                        {p.source_url} ↗
+                      </a>
+                    )}
+                    <RecheckButton docId={p.doc_id} />
+                  </div>
                 </article>
               );
             })}
