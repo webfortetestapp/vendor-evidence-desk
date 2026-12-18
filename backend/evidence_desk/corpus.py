@@ -4,13 +4,21 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
-# On serverless hosts (Vercel) only /tmp is writable; logs and caches go there.
-WRITABLE_DIR = Path("/tmp/vendor-evidence-desk") if os.environ.get("VERCEL") else PACKAGE_ROOT
-CORPUS_DIR = Path(os.environ.get("EVIDENCE_CORPUS_DIR", PACKAGE_ROOT / "corpus"))
+# On serverless hosts (Vercel) only /tmp is writable; logs, caches and captures go there.
+ON_SERVERLESS = bool(os.environ.get("VERCEL"))
+WRITABLE_DIR = Path(os.environ.get("EVIDENCE_WRITABLE_DIR") or ("/tmp/vendor-evidence-desk" if ON_SERVERLESS else PACKAGE_ROOT))
+
+# Each team has its own folder of captured pages: corpus/<team>/*.md, with its own
+# sources.json, changes.jsonl and _history/. The default team is what the CLI and evals use.
+CORPUS_ROOT = Path(os.environ.get("EVIDENCE_CORPUS_ROOT", PACKAGE_ROOT / "corpus"))
+DEFAULT_TEAM = os.environ.get("EVIDENCE_DEFAULT_TEAM", "ops")
+# Optional override for the default team's folder (tests point this at a temp dir).
+CORPUS_DIR: Path | None = Path(os.environ["EVIDENCE_CORPUS_DIR"]) if os.environ.get("EVIDENCE_CORPUS_DIR") else None
 
 
 @dataclass
@@ -58,9 +66,30 @@ def _parse_frontmatter(raw: str) -> tuple[dict[str, str], str]:
     return meta, body.strip()
 
 
-def get_corpus_dir() -> Path:
-    """Read at call time so tests (and EVIDENCE_CORPUS_DIR) can point elsewhere."""
-    return CORPUS_DIR
+def get_corpus_root() -> Path:
+    """Folder holding every team's pages. On serverless hosts the bundled pages are copied to
+    /tmp on first use so captures can be written (they last as long as the instance)."""
+    if not ON_SERVERLESS:
+        return CORPUS_ROOT
+    live = WRITABLE_DIR / "corpus"
+    if not live.exists():
+        tmp = WRITABLE_DIR / f"corpus-{os.getpid()}.tmp"
+        shutil.copytree(CORPUS_ROOT, tmp, dirs_exist_ok=True)
+        try:
+            tmp.rename(live)
+        except OSError:  # another worker won the race
+            shutil.rmtree(tmp, ignore_errors=True)
+    return live
+
+
+def get_corpus_dir(team: str | None = None) -> Path:
+    """A team's page folder. Read at call time so tests (and EVIDENCE_CORPUS_DIR) can redirect it."""
+    team = team or DEFAULT_TEAM
+    if team == DEFAULT_TEAM and CORPUS_DIR is not None:
+        return CORPUS_DIR
+    if not re.fullmatch(r"[a-z0-9-]+", team):
+        raise ValueError(f"invalid team id: {team!r}")
+    return get_corpus_root() / team
 
 
 def load_pages(corpus_dir: Path | None = None) -> list[Page]:

@@ -1,0 +1,37 @@
+[
+  {
+    "vendor": "Corvid Campaigns",
+    "doc_type": "pricing",
+    "url": "/demo-vendors/corvid-campaigns/pricing.html"
+  },
+  {
+    "vendor": "Corvid Campaigns",
+    "doc_type": "security",
+    "url": "/demo-vendors/corvid-campaigns/security.html"
+  },
+  {
+    "vendor": "Fernpost",
+    "doc_type": "pricing",
+    "url": "/demo-vendors/fernpost/pricing.html"
+  },
+  {
+    "vendor": "Fernpost",
+    "doc_type": "security",
+    "url": "/demo-vendors/fernpost/security.html"
+  },
+  {
+    "vendor": "Fernpost",
+    "doc_type": "terms",
+    "url": "/demo-vendors/fernpost/terms.html"
+  },
+  {
+    "vendor": "Tidewell Mail",
+    "doc_type": "pricing",
+    "url": "/demo-vendors/tidewell-mail/pricing.html"
+  },
+  {
+    "vendor": "Tidewell Mail",
+    "doc_type": "terms",
+    "url": "/demo-vendors/tidewell-mail/terms.html"
+  }
+]

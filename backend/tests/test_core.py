@@ -11,8 +11,30 @@ def test_corpus_loads_all_pages_with_metadata():
         "papertrail-pro_terms", "quillstack_pricing", "quillstack_terms",
     }
     for p in pages:
-        assert p.vendor and p.captured and p.source_url.startswith("https://")
+        assert p.vendor and p.captured and p.source_url.startswith("/demo-vendors/")
         assert all(not s.startswith("#") for s in p.sentences)
+
+
+def test_each_team_has_its_own_pages():
+    from evidence_desk.corpus import get_corpus_dir
+    ops = {p.vendor for p in load_pages(get_corpus_dir("ops"))}
+    marketing = {p.vendor for p in load_pages(get_corpus_dir("marketing"))}
+    assert ops == {"Northwind Sign", "PaperTrail Pro", "Quillstack"}
+    assert marketing == {"Fernpost", "Tidewell Mail", "Corvid Campaigns"}
+
+
+def test_team_ids_cannot_escape_the_corpus_folder():
+    import pytest
+    from evidence_desk.corpus import get_corpus_dir
+    with pytest.raises(ValueError):
+        get_corpus_dir("../etc")
+
+
+def test_relative_source_urls_resolve_against_the_site(monkeypatch):
+    from evidence_desk.capture import resolve_url
+    monkeypatch.setenv("EVIDENCE_SITE_URL", "https://desk.example")
+    assert resolve_url("/demo-vendors/a/pricing.html") == "https://desk.example/demo-vendors/a/pricing.html"
+    assert resolve_url("https://vendor.example/p") == "https://vendor.example/p"
 
 
 def test_bm25_ranks_the_matching_sentence_first():

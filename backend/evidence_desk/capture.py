@@ -13,6 +13,7 @@ Pages are registered in corpus/sources.json so `capture --all` can re-check them
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime
@@ -115,11 +116,83 @@ def extract_pdf(data: bytes) -> tuple[str, list[str]]:
 
 # ---------------------------------------------------------------- fetching
 
+def site_base_url() -> str:
+    """Where this app's own pages are served (the mock vendor sites live under /demo-vendors/)."""
+    if os.environ.get("EVIDENCE_SITE_URL"):
+        return os.environ["EVIDENCE_SITE_URL"].rstrip("/")
+    if os.environ.get("VERCEL_PROJECT_PRODUCTION_URL"):
+        return "https://" + os.environ["VERCEL_PROJECT_PRODUCTION_URL"]
+    return "http://localhost:3000"
+
+
+def resolve_url(url: str) -> str:
+    """Site-relative URLs ("/demo-vendors/...") are fetched from this app's own site."""
+    url = url.strip()
+    return site_base_url() + url if url.startswith("/") else url
+
+
+def _site_host() -> str:
+    return (urlparse(site_base_url()).hostname or "").lower()
+
+
+def capture_policy() -> tuple[str, set[str]]:
+    """("any", {...}) allows any public host; ("only", hosts) allows just those hosts.
+
+    EVIDENCE_CAPTURE_HOSTS="*" or a comma list overrides. Default: anything public when run
+    locally; on a public serverless deploy, only this app's own site (the demo vendor pages),
+    so the hosted demo can't be used to fetch arbitrary URLs.
+    """
+    raw = os.environ.get("EVIDENCE_CAPTURE_HOSTS", "").strip()
+    if raw == "*" or (not raw and not os.environ.get("VERCEL")):
+        return "any", set()
+    hosts = {h.strip().lower() for h in raw.split(",") if h.strip()}
+    return "only", hosts | {_site_host()}
+
+
+def check_capture_url(url: str) -> None:
+    """Raise CaptureError unless url may be fetched under the capture policy (called per redirect too)."""
+    import ipaddress
+    import socket
+
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme not in ("http", "https") or not host:
+        raise CaptureError(f"Only http(s) URLs can be captured: {url}")
+    mode, hosts = capture_policy()
+    if mode == "only":
+        if host not in hosts:
+            raise CaptureError(
+                f"This deployment only captures pages from: {', '.join(sorted(hosts))}. "
+                "Run the app yourself to capture other sites.")
+        return
+    if host == _site_host():
+        return
+    try:
+        addrs = {info[4][0] for info in socket.getaddrinfo(host, parsed.port or 443)}
+    except socket.gaierror as e:
+        raise CaptureError(f"Could not resolve {host}") from e
+    for a in addrs:
+        ip = ipaddress.ip_address(a.split("%")[0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            raise CaptureError(f"{host} points to a private network address; only public pages can be captured.")
+
+
+def safe_client():
+    """HTTP client that re-checks the capture policy on every request, including redirects."""
+    import httpx
+
+    def hook(request):
+        check_capture_url(str(request.url))
+
+    return httpx.Client(timeout=20, follow_redirects=True, max_redirects=5,
+                        headers={"User-Agent": USER_AGENT}, event_hooks={"request": [hook]})
+
+
 def fetch(url: str, client=None) -> tuple[str, bytes]:
     """GET a public http(s) URL. Returns (content_type, body)."""
     import httpx
 
-    if urlparse(url).scheme not in ("http", "https"):
+    if urlparse(url).scheme not in ("http", "https") or not urlparse(url).hostname:
         raise CaptureError(f"Only http(s) URLs can be captured: {url}")
     own = client is None
     client = client or httpx.Client(timeout=20, follow_redirects=True, headers={"User-Agent": USER_AGENT})
@@ -165,7 +238,7 @@ def capture(url: str, vendor: str, doc_type: str, *, corpus_dir: Path | None = N
         raise CaptureError("vendor is required")
 
     corpus_dir = corpus_dir or get_corpus_dir()
-    content_type, body = fetch(url, client)
+    content_type, body = fetch(resolve_url(url), client)
     is_pdf = "pdf" in content_type or body[:5] == b"%PDF-"
     if is_pdf:
         title, sentences = extract_pdf(body)

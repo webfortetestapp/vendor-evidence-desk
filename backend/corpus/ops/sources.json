@@ -1,0 +1,32 @@
+[
+  {
+    "vendor": "Northwind Sign",
+    "doc_type": "pricing",
+    "url": "/demo-vendors/northwind-sign/pricing.html"
+  },
+  {
+    "vendor": "Northwind Sign",
+    "doc_type": "terms",
+    "url": "/demo-vendors/northwind-sign/terms.html"
+  },
+  {
+    "vendor": "PaperTrail Pro",
+    "doc_type": "pricing",
+    "url": "/demo-vendors/papertrail-pro/pricing.html"
+  },
+  {
+    "vendor": "PaperTrail Pro",
+    "doc_type": "terms",
+    "url": "/demo-vendors/papertrail-pro/terms.html"
+  },
+  {
+    "vendor": "Quillstack",
+    "doc_type": "pricing",
+    "url": "/demo-vendors/quillstack/pricing.html"
+  },
+  {
+    "vendor": "Quillstack",
+    "doc_type": "terms",
+    "url": "/demo-vendors/quillstack/terms.html"
+  }
+]

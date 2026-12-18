@@ -164,9 +164,10 @@ def test_capture_all_continues_after_a_failure(tmp_path, site):
 def test_api_picks_up_new_captures_without_restart(tmp_path, site, monkeypatch):
     from evidence_desk import api
 
-    shutil.copytree(Path(corpus_mod.__file__).resolve().parent.parent / "corpus", tmp_path, dirs_exist_ok=True)
+    shutil.copytree(Path(corpus_mod.__file__).resolve().parent.parent / "corpus" / "ops", tmp_path, dirs_exist_ok=True)
     monkeypatch.setattr(corpus_mod, "CORPUS_DIR", tmp_path)
     with TestClient(api.app) as c:
+        c.post("/api/auth/login", json={"email": "alex@example.com", "password": "ops-demo"})
         assert c.get("/api/health").json()["pages"] == 6
         assert c.get("/api/search", params={"q": "Acme"}).json() == []
 
@@ -191,3 +192,22 @@ def test_same_day_changes_keep_every_previous_version(tmp_path, site):
     history = sorted(p.name for p in (tmp_path / "_history" / "acme-sign_pricing").iterdir())
     assert history == ["2026-12-01-2.md", "2026-12-01.md"]
     assert len(read_changes(tmp_path)) == 2
+
+
+def test_demo_vendor_sites_match_captures_except_deliberate_changes(tmp_path):
+    """Re-checking the bundled demo sites reports exactly the two changes built into them."""
+    from evidence_desk.capture import capture_all
+
+    repo = Path(corpus_mod.__file__).resolve().parent.parent.parent
+    public = repo / "web" / "public"
+    client = httpx.Client(transport=httpx.MockTransport(
+        lambda req: httpx.Response(200, text=(public / req.url.path.lstrip("/")).read_text(),
+                                   headers={"content-type": "text/html"})))
+    changed = set()
+    for team in ("ops", "marketing"):
+        shutil.copytree(repo / "backend" / "corpus" / team, tmp_path / team)
+        for source, result in capture_all(tmp_path / team, client=client):
+            assert not isinstance(result, Exception), result
+            if result.changed:
+                changed.add(result.doc_id)
+    assert changed == {"quillstack_pricing", "tidewell-mail_terms"}

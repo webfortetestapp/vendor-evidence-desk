@@ -1,7 +1,7 @@
 ---
 vendor: PaperTrail Pro
 doc_type: pricing
-source_url: https://example.com/papertrail-pro/pricing
+source_url: /demo-vendors/papertrail-pro/pricing.html
 captured: 2026-12-12
 ---
 # PaperTrail Pro pricing

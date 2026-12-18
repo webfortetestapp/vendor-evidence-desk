@@ -1,7 +1,7 @@
 ---
 vendor: Quillstack
 doc_type: pricing
-source_url: https://example.com/quillstack/pricing
+source_url: /demo-vendors/quillstack/pricing.html
 captured: 2026-12-11
 ---
 # Quillstack pricing
