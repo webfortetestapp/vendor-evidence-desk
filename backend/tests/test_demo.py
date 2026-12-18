@@ -32,6 +32,7 @@ def test_api_ask_in_demo_mode(monkeypatch, tmp_path):
     monkeypatch.delenv("EVIDENCE_DEMO", raising=False)
     monkeypatch.setattr(importlib.import_module("evidence_desk.answer"), "TRACE_FILE", tmp_path / "t.jsonl")
     with TestClient(api.app) as client:
+        client.post("/api/auth/login", json={"email": "alex@example.com", "password": "ops-demo"})
         assert client.get("/api/health").json()["demo"] is True
         body = client.post("/api/ask", json={"question": "How much notice to cancel?"}).json()
         assert body["demo"] is True and body["citations"] and body["no_evidence"] is False

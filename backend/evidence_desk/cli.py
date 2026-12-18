@@ -7,6 +7,8 @@ Usage:
     python -m evidence_desk capture https://vendor.com/pricing --vendor "Vendor" --type pricing
     python -m evidence_desk capture --all          # re-check every registered page
     python -m evidence_desk changes                # recent changes across captures
+
+Every command takes --team (default: ops) to work on that team's pages.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import argparse
 import sys
 
 from .answer import NoEvidenceError, answer
+from .corpus import DEFAULT_TEAM, get_corpus_dir, load_chunks
 from .retrieval import build_index, index_mode
 
 
@@ -39,11 +42,13 @@ def capture_main(argv: list[str]) -> int:
     ap.add_argument("url", nargs="?")
     ap.add_argument("--vendor")
     ap.add_argument("--type", dest="doc_type", choices=DOC_TYPES)
-    ap.add_argument("--all", action="store_true", help="re-capture every page in corpus/sources.json")
+    ap.add_argument("--all", action="store_true", help="re-capture every page in the team's sources.json")
+    ap.add_argument("--team", default=DEFAULT_TEAM)
     args = ap.parse_args(argv)
+    folder = get_corpus_dir(args.team)
 
     if args.all:
-        results = capture_all()
+        results = capture_all(folder)
         if not results:
             print("No registered sources yet. Capture a page with a URL first.")
         failed = 0
@@ -58,7 +63,7 @@ def capture_main(argv: list[str]) -> int:
     if not (args.url and args.vendor and args.doc_type):
         ap.error("give a URL with --vendor and --type, or use --all")
     try:
-        r = capture(args.url, args.vendor, args.doc_type)
+        r = capture(args.url, args.vendor, args.doc_type, corpus_dir=folder)
     except CaptureError as e:
         print(f"Capture failed: {e}")
         return 1
@@ -81,8 +86,9 @@ def changes_main(argv: list[str]) -> int:
 
     ap = argparse.ArgumentParser(prog="python -m evidence_desk changes")
     ap.add_argument("-n", type=int, default=10)
+    ap.add_argument("--team", default=DEFAULT_TEAM)
     args = ap.parse_args(argv)
-    rows = read_changes(limit=args.n)
+    rows = read_changes(get_corpus_dir(args.team), limit=args.n)
     if not rows:
         print("No changes recorded yet.")
     for c in rows:
@@ -105,16 +111,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("question")
     ap.add_argument("--retrieve-only", action="store_true", help="show retrieved evidence, no LLM call")
     ap.add_argument("-k", type=int, default=8)
+    ap.add_argument("--team", default=DEFAULT_TEAM)
     args = ap.parse_args(argv)
+    index = build_index(load_chunks(get_corpus_dir(args.team)))
 
     if args.retrieve_only:
-        index = build_index()
         print(f"retrieval: {index_mode(index)}")
         for chunk, score in index.search(args.question, k=args.k):
             print(f"{score:6.3f}  {chunk.chunk_id:28s} {chunk.text}")
         return 0
     try:
-        print(render(answer(args.question, k=args.k)))
+        print(render(answer(args.question, k=args.k, index=index)))
     except NoEvidenceError as e:
         print(e)
     return 0

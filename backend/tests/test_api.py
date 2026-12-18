@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from evidence_desk import api
 
 answer_module = importlib.import_module("evidence_desk.answer")
+OPS_LOGIN = {"email": "alex@example.com", "password": "ops-demo"}
 
 
 class FakeClient:
@@ -38,6 +39,7 @@ def client(tmp_path, monkeypatch):
     api.app.dependency_overrides[api.get_llm_client] = lambda: fake
     with TestClient(api.app) as c:
         c.fake = fake
+        assert c.post("/api/auth/login", json=OPS_LOGIN).status_code == 200
         yield c
     api.app.dependency_overrides.clear()
 

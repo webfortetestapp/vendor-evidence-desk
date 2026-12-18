@@ -4,7 +4,12 @@
     "web": {
       "root": "web",
       "bindings": [
-        { "type": "service", "service": "api", "format": "url", "env": "BACKEND_URL" }
+        {
+          "type": "service",
+          "service": "api",
+          "format": "url",
+          "env": "BACKEND_URL"
+        }
       ]
     },
     "api": {
@@ -13,7 +18,23 @@
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": { "service": "api" } },
-    { "source": "/(.*)", "destination": { "service": "web" } }
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "web"
+      }
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/recheck",
+      "schedule": "0 6 * * *"
+    }
   ]
 }
